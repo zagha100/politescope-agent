@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PoliteScope - AI Agent Prototype</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Style Sheet -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar: Info & Sample Selection -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="logo-icon">🛡️</div>
+                <div>
+                    <h1>PoliteScope</h1>
+                    <span class="badge track-badge">Agents for Good</span>
+                </div>
+            </div>
+            
+            <p class="sidebar-intro">
+                A local, safe, research-oriented AI agent prototype to identify direct, implicit, and coded online abuse from a pragmatic and discourse-analysis perspective.
+            </p>
+
+            <div class="sample-section">
+                <h2>Synthetic Research Samples</h2>
+                <p class="section-desc">Select a scenario to populate the analysis input:</p>
+                <div class="samples-list" id="samplesList">
+                    {% for sample in samples %}
+                    <button class="sample-card" onclick="loadSample('{{ sample.id }}')">
+                        <div class="sample-card-header">
+                            <span class="sample-label">{{ sample.label }}</span>
+                        </div>
+                        <p class="sample-snippet">"{{ sample.text }}"</p>
+                        <p class="sample-desc">{{ sample.description }}</p>
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="sidebar-footer">
+                <p><strong>Status:</strong> Local Research Prototype</p>
+                <p>No external APIs or keys required.</p>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Top Alert: Scope Disclaimer -->
+            <div class="disclaimer-banner">
+                <span class="banner-icon">💡</span>
+                <p>
+                    <strong>Educational Research Sandbox:</strong> This prototype demonstrates multi-agent pipelines and is not designed as a production moderation or enforcement enforcement system.
+                </p>
+            </div>
+
+            <section class="analysis-input-card">
+                <h2>Analyze Social Media Text</h2>
+                <p class="input-desc">Input a post, comment, or reply along with optional context parameters to run the multi-agent classification pipeline.</p>
+                
+                <form id="classifyForm" onsubmit="runClassification(event)">
+                    <!-- Main Text Area -->
+                    <div class="form-group">
+                        <label for="inputText">Text content (post, comment, or reply) <span class="required">*</span></label>
+                        <textarea id="inputText" placeholder="Enter text here to analyze..." required></textarea>
+                    </div>
+
+                    <!-- Accordion for Optional Context Fields -->
+                    <details class="context-details">
+                        <summary class="context-summary">
+                            <span>Optional Context Fields</span>
+                            <span class="summary-toggle-icon">▼</span>
+                        </summary>
+                        <div class="context-fields-grid">
+                            <div class="form-group">
+                                <label for="platformContext">Platform Context</label>
+                                <input type="text" id="platformContext" placeholder="e.g. tech-blog, support forum, chat-app">
+                            </div>
+                            <div class="form-group">
+                                <label for="speakerRole">Speaker Role</label>
+                                <input type="text" id="speakerRole" placeholder="e.g. survivor, community-manager, user">
+                            </div>
+                            <div class="form-group">
+                                <label for="targetContext">Target Context</label>
+                                <input type="text" id="targetContext" placeholder="e.g. content-creator, new resident">
+                            </div>
+                            <div class="form-group">
+                                <label for="threadContext">Previous Post / Thread Context</label>
+                                <textarea id="threadContext" placeholder="e.g. preceding comment in the conversation..."></textarea>
+                            </div>
+                        </div>
+                    </details>
+
+                    <button type="submit" class="btn btn-primary" id="submitBtn">
+                        <span class="btn-text">Run Multi-Agent Analysis</span>
+                        <span class="btn-loader hidden">Analyzing...</span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Results Section (Initially Hidden) -->
+            <section class="results-section hidden" id="resultsSection">
+                <div class="results-header">
+                    <h2>Analysis Results</h2>
+                    <button class="btn-reset" onclick="resetForm()">Clear</button>
+                </div>
+
+                <!-- Labels Grid -->
+                <div class="labels-grid">
+                    <div class="label-badge-card">
+                        <span class="card-label-title">Offense Status</span>
+                        <span class="badge" id="badge-offense">safe_or_neutral</span>
+                    </div>
+                    <div class="label-badge-card">
+                        <span class="card-label-title">Target Type</span>
+                        <span class="badge" id="badge-target-type">individual_person</span>
+                    </div>
+                    <div class="label-badge-card">
+                        <span class="card-label-title">Target Basis</span>
+                        <span class="badge" id="badge-target-basis">gender_or_sexuality</span>
+                    </div>
+                    <div class="label-badge-card">
+                        <span class="card-label-title">Pragmatic Strategy</span>
+                        <span class="badge" id="badge-strategy">mocking_or_sarcasm</span>
+                    </div>
+                    <div class="label-badge-card">
+                        <span class="card-label-title">Explicitness</span>
+                        <span class="badge" id="badge-explicitness">implicit</span>
+                    </div>
+                    <div class="label-badge-card">
+                        <span class="card-label-title">Severity Level</span>
+                        <span class="badge" id="badge-severity">0_none</span>
+                    </div>
+                </div>
+
+                <!-- Explanation Box -->
+                <div class="explanation-card">
+                    <h3>Visible Classification Explanation</h3>
+                    <p id="classificationExplanation"></p>
+                    <div id="evidenceBox" class="evidence-box hidden">
+                        <strong>Evidence Snippet:</strong> <span id="evidenceText"></span>
+                    </div>
+                </div>
+
+                <!-- Human Review and Rewrite Cards -->
+                <div class="action-grid">
+                    <div id="reviewCard" class="action-card review-card hidden">
+                        <div class="action-card-header">
+                            <span class="card-icon">⚠️</span>
+                            <h4>Escalated for Human Review</h4>
+                        </div>
+                        <p id="reviewReasonText"></p>
+                    </div>
+
+                    <div id="rewriteCard" class="action-card rewrite-card hidden">
+                        <div class="action-card-header">
+                            <span class="card-icon">✍️</span>
+                            <h4>Suggested Safer Rewrite</h4>
+                        </div>
+                        <div class="rewrite-comparison">
+                            <div class="comparison-item original">
+                                <h5>Original Text</h5>
+                                <p id="originalTextCompare"></p>
+                            </div>
+                            <div class="comparison-item safer">
+                                <h5>Polite Alternative</h5>
+                                <p id="saferRewriteCompare"></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Agent Audit Trail (Step-by-Step execution) -->
+                <div class="audit-trail-section">
+                    <h3>Agent Audit Trail</h3>
+                    <p class="section-desc">Trace the pipeline's decisions step-by-step through each specialized agent:</p>
+                    <div class="audit-timeline" id="auditTimeline">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- JavaScript logic -->
+    <script>
+        // Store samples passed from server context
+        const samples = {{ samples | tojson }};
+
+        function loadSample(sampleId) {
+            const sample = samples.find(s => s.id === sampleId);
+            if (!sample) return;
+
+            document.getElementById("inputText").value = sample.text;
+            document.getElementById("platformContext").value = sample.platform_context || "";
+            document.getElementById("speakerRole").value = sample.speaker_role || "";
+            document.getElementById("targetContext").value = sample.target_context || "";
+            document.getElementById("threadContext").value = sample.previous_post_or_thread_context || "";
+            
+            // Auto open the context details if context elements are loaded
+            const details = document.querySelector(".context-details");
+            if (sample.platform_context || sample.speaker_role || sample.target_context || sample.previous_post_or_thread_context) {
+                details.open = true;
+            } else {
+                details.open = false;
+            }
+
+            // Remove active classes and set active on the clicked one
+            document.querySelectorAll(".sample-card").forEach(card => card.classList.remove("active"));
+            const clickedCard = Array.from(document.querySelectorAll(".sample-card")).find(card => 
+                card.getAttribute("onclick").includes(sampleId)
+            );
+            if (clickedCard) clickedCard.classList.add("active");
+
+            // Scroll input card into view if needed
+            document.querySelector(".analysis-input-card").scrollIntoView({ behavior: 'smooth' });
+        }
+
+        async function runClassification(event) {
+            event.preventDefault();
+            
+            const submitBtn = document.getElementById("submitBtn");
+            const btnText = submitBtn.querySelector(".btn-text");
+            const btnLoader = submitBtn.querySelector(".btn-loader");
+            
+            // UI Loading state
+            submitBtn.disabled = true;
+            btnText.classList.add("hidden");
+            btnLoader.classList.remove("hidden");
+
+            const payload = {
+                text: document.getElementById("inputText").value.trim(),
+                platform_context: document.getElementById("platformContext").value.trim() || null,
+                speaker_role: document.getElementById("speakerRole").value.trim() || null,
+                target_context: document.getElementById("targetContext").value.trim() || null,
+                previous_post_or_thread_context: document.getElementById("threadContext").value.trim() || null
+            };
+
+            try {
+                const response = await fetch("/api/classify", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) throw new Error("Server error during classification");
+                
+                const report = await response.json();
+                displayResults(report, payload.text);
+            } catch (err) {
+                alert("Error calling classification API: " + err.message);
+            } finally {
+                submitBtn.disabled = false;
+                btnText.classList.remove("hidden");
+                btnLoader.classList.add("hidden");
+            }
+        }
+
+        function displayResults(report, originalText) {
+            const resultsSection = document.getElementById("resultsSection");
+            resultsSection.classList.remove("hidden");
+
+            // Populate badges
+            updateBadge("badge-offense", report.offense_status, "offense-" + report.offense_status);
+            updateBadge("badge-target-type", report.target_type, "target-" + report.target_type);
+            updateBadge("badge-target-basis", report.target_basis, "basis-" + report.target_basis);
+            updateBadge("badge-strategy", report.pragmatic_strategy, "strategy-" + report.pragmatic_strategy);
+            updateBadge("badge-explicitness", report.explicitness, "explicitness-" + report.explicitness);
+            updateBadge("badge-severity", report.severity, "severity-" + report.severity);
+
+            // Explanation & Evidence
+            document.getElementById("classificationExplanation").innerText = report.explanation;
+            const evidenceBox = document.getElementById("evidenceBox");
+            if (report.evidence_phrase) {
+                evidenceBox.classList.remove("hidden");
+                document.getElementById("evidenceText").innerText = report.evidence_phrase;
+            } else {
+                evidenceBox.classList.add("hidden");
+            }
+
+            // Human Review
+            const reviewCard = document.getElementById("reviewCard");
+            if (report.human_review) {
+                reviewCard.classList.remove("hidden");
+                document.getElementById("reviewReasonText").innerText = report.human_review_reason || "Flagged for manual safety inspection.";
+            } else {
+                reviewCard.classList.add("hidden");
+            }
+
+            // Safer Rewrite
+            const rewriteCard = document.getElementById("rewriteCard");
+            if (report.safer_rewrite) {
+                rewriteCard.classList.remove("hidden");
+                document.getElementById("originalTextCompare").innerText = originalText;
+                document.getElementById("saferRewriteCompare").innerText = report.safer_rewrite;
+            } else {
+                rewriteCard.classList.add("hidden");
+            }
+
+            // Build Agent Audit Trail Timeline
+            const timeline = document.getElementById("auditTimeline");
+            timeline.innerHTML = "";
+            
+            report.audit_trail.forEach((audit, index) => {
+                const item = document.createElement("div");
+                item.className = "timeline-item";
+                
+                // Assign icon based on agent
+                let agentIcon = "🤖";
+                if (audit.agent_name.includes("Safety")) agentIcon = "🛡️";
+                if (audit.agent_name.includes("Target")) agentIcon = "🎯";
+                if (audit.agent_name.includes("Pragmatic")) agentIcon = "💬";
+                if (audit.agent_name.includes("Severity")) agentIcon = "⚖️";
+                if (audit.agent_name.includes("Report")) agentIcon = "📋";
+
+                item.innerHTML = `
+                    <div class="timeline-badge">${agentIcon}</div>
+                    <div class="timeline-card">
+                        <div class="timeline-header">
+                            <h4>${audit.agent_name}</h4>
+                            <span class="step-num">Agent ${index + 1}</span>
+                        </div>
+                        <p class="rationale-summary"><strong>Short Rationale:</strong> ${audit.short_rationale_summary}</p>
+                        <details class="trace-details">
+                            <summary>View Decision Trace Details</summary>
+                            <p class="trace-content">${audit.decision_trace.replace(/ -> /g, " <span class='arrow'>&rarr;</span> ")}</p>
+                        </details>
+                    </div>
+                `;
+                timeline.appendChild(item);
+            });
+
+            // Smooth scroll to results
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function updateBadge(elementId, text, className) {
+            const badge = document.getElementById(elementId);
+            badge.innerText = text;
+            // Clear current classes and keep basic badge class
+            badge.className = "badge";
+            badge.classList.add(className);
+        }
+
+        function resetForm() {
+            document.getElementById("classifyForm").reset();
+            document.getElementById("resultsSection").classList.add("hidden");
+            document.querySelectorAll(".sample-card").forEach(card => card.classList.remove("active"));
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+# PoliteScope application package
